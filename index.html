@@ -37,19 +37,22 @@
 
   // ---- Sequence v3b: blocks A–H of 8 sequence steps. Orange is now a brief accent inside block D.
   const SS = 8, SEQ_LEN = 64;
-  // The 64 sequence colours exactly as drawn in the Figma frame
-  const SEQ = ['#58CBAC','#4CB297','#409A82','#34816D','#286858','#1C4F43','#10372E','#041E19',
-    '#041E19','#082927','#0E3538','#134148','#194C57','#1E5867','#236376','#286F86',
-    '#286F86','#24607A','#20516E','#1C4262','#183357','#14244B','#10153F','#0C0633',
-    '#0C0633','#54343B','#9D6242','#E5904A','#C77C43','#A29666','#7DB189','#58CBAC',
-    '#58CBAC','#48AC9F','#388E93','#286F86','#215571','#174354','#0E3036','#041E19',
-    '#041E19','#0C3531','#144C4A','#1C6362','#25797B','#2D9093','#35A7AC','#3DBEC4',
-    '#3DBEC4','#36A4AF','#2F899B','#286F86','#215571','#1A3B5C','#132048','#0C0633',
-    '#0C0633','#172244','#223E56','#2D5A67','#377778','#429389','#4DAF9B','#58CBAC'].map(rgb);
+  // The 64 sequence colours from V1-ALT_colour_sequence.svg, top to bottom
+  const SEQ = [
+    '#041E19','#20584A','#3C917B','#58CBAC','#4CB297','#377976','#213F54','#0C0633',
+    '#041E19','#092A29','#0E3538','#134148','#194C57','#1E5867','#236376','#286F86',
+    '#286F86','#2F899B','#36A4AF','#3DBEC4','#36A4AF','#286F86','#1A3B5C','#0C0633',
+    '#0C0633','#54343B','#9D6242','#E5904A','#C77C43','#8D664B','#545154','#1A3B5C',
+    '#1A3B5C','#2F6B77','#439B91','#58CBAC','#4CB297','#388974','#246051','#10372E',
+    '#10372E','#14433E','#194E4D','#1D5A5D','#22666C','#26727C','#2B7D8B','#2F899B',
+    '#2F899B','#2A768C','#25647D','#20516E','#1B3E60','#162B51','#111942','#0C0633',
+    '#0C0633','#1A3B5C','#286F86','#36A4AF','#2F899B','#216570','#124244','#041E19'].map(rgb);
   const SEQ_RAW = SEQ.map(c => c.slice());
+  const hexOf = c => '#' + c.map(v => v.toString(16).padStart(2, '0').toUpperCase()).join('');
 
   // Muting: G1, G8, B1 and B8 lose some colour (chroma in OKLab), easing off over the 3 steps around each.
-  const MUTED = [0, 31, 32, 63, 7, 8, 39, 40, 23, 24, 55, 56, 47, 48];
+  const MUTED = [];
+  SEQ.forEach((c, n) => { if (['#58CBAC', '#041E19', '#3DBEC4', '#0C0633'].includes(hexOf(c))) MUTED.push(n); });
   const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   const gam = c => 255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055));
   function toLab([r, g, b]) {
@@ -71,10 +74,13 @@
       SEQ[n] = fromLab([L * (1 - darken * w), a * k, b * k]);
     }
   }
-  // The colour references from the frame, as [sequence step, family, colour step]
-  const ANCHORS = [[0,'g',1],[7,'g',8],[8,'g',8],[15,'b',4],[16,'b',4],[23,'b',8],
-    [24,'b',8],[27,'o',1],[28,'o',2],[31,'g',1],[32,'g',1],[35,'b',4],[36,'b',5],[39,'g',8],
-    [40,'g',8],[47,'b',1],[48,'b',1],[55,'b',8],[56,'b',8],[63,'g',1]];
+  // Colour references: every sequence step that is exactly one of the colour steps 1–8
+  const MAIN_HEX = { g: MAIN.g, b: MAIN.b, o: MAIN.o };
+  const ANCHORS = [];
+  SEQ.forEach((c, n) => {
+    const h = hexOf(c);
+    for (const f of 'gbo') { const i = MAIN_HEX[f].indexOf(h); if (i >= 0) { ANCHORS.push([n, f, i + 1]); break; } }
+  });
 
   // Each sequence step as points on the colour-step scales, so it can be lightened.
   function stepState(n) {
@@ -106,7 +112,7 @@
 
   // ---- Settings (edit these to tune)
   const S = { ratio: 6, blockTime: 6, dwell: 2, rowStep: 0.1, colStep: 0.45, mute: 0.35, darken: 0.12,
-              wobble: 2.3, wobbleSize: 2.5, wobbleSpeed: 0.155, hoverReach: 120,
+              wobble: 2.7, wobbleSize: 9, wobbleSpeed: 0.32, hoverReach: 120,
               hoverLift: 2, hoverSide: 0.235, hoverVert: 0.5,
               lift: 8, sideways: 0.125, vertical: 0.15,
               rise: 0.8, hold: 0.5, fade: 0.25,
