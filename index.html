@@ -5,120 +5,198 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tide Grid</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #061608; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #041E19; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; }
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Grid of cells slowly blending through greens, blues and oranges; click a cell to send a ripple of lighter tints outwards"></canvas>
+<canvas id="c" aria-label="Grid of cells in broad, irregular bands of teal and deep blue with brief orange accents, drifting slowly; hover or click a cell to send a ripple of lighter tints outwards"></canvas>
 <script>
 {
-  // ---- Swatches, sampled from the Figma file. Index 0..22 = -11 … -1, 1 … 12 (lightest to darkest).
-  const TINT = {
-    g: ['#ECF9EC','#DFF2DF','#D2EAD2','#C4E2C4','#B6DAB6','#A8D2A8','#9AC99A','#8BC18B','#7DB97D','#6FB16F','#60A860'],
-    b: ['#E9F9F8','#DDF2F3','#D1EBEF','#C4E4EA','#B7DDE5','#AAD6E0','#9DCEDB','#90C7D6','#83BFD0','#76B8CB','#68B0C6'],
-    o: ['#F9F0E5','#F7E8D8','#F6DFCA','#F4D7BC','#F2CEAE','#F0C5A0','#EEBD92','#ECB484','#EBAB75','#E9A267','#E79959']
+  // ---- Colour steps, sampled from the Figma file (v3). Scale index 0..15 = -8 … -1, 1 … 8.
+  const TINT = {   // -8 … -1
+    g: ['#B2CED8','#9EC5CA','#8ABCBC','#76B3AE','#62A99F','#4EA091','#3A9783','#268E75'],
+    b: ['#D3C89B','#B5BE9A','#97B498','#79AA97','#5AA195','#3C9794','#1E8D92','#008391'],
+    o: ['#A7D8BC','#AAC4A1','#ADB086','#B09C6B','#B38851','#B67436','#B9601B','#BC4C00']
   };
-  const MAIN = {
-    g: ['#52A052','#4C944C','#458845','#3E7C3F','#376F38','#306331','#29562A','#224924','#1B3D1D','#143016','#0D230F','#061608'],
-    b: ['#5BA9C1','#549CB3','#4D8EA4','#458095','#3D7286','#366477','#2E5667','#264858','#1F3948','#172B38','#0F1D29','#070E19'],
-    o: ['#E5904A','#D48545','#C17B3F','#AF6F3A','#9C6434','#89592F','#764D29','#634223','#50361D','#3D2A18','#291F12','#16130C']
+  const MAIN = {   // 1 … 8
+    g: ['#58CBAC','#4CB297','#409A82','#34816D','#286858','#1C4F43','#10372E','#041E19'],
+    b: ['#3DBEC4','#36A4AF','#2F899B','#286F86','#215571','#1A3B5C','#132048','#0C0633'],
+    o: ['#E5904A','#C77C43','#AA683C','#8C5435','#6E402E','#502C27','#331820','#150419']
   };
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const SCALE = {};
   for (const f of 'gbo') SCALE[f] = [...TINT[f], ...MAIN[f]].map(rgb);
-  const idx = n => n > 0 ? 10 + n : 11 + n;          // swatch number (1…12 or -1…-11) to scale index
-  const MAXI = 22;
-
-  // Colour at a fractional index on one family's scale
+  const idx = n => n > 0 ? 7 + n : 8 + n;            // colour step (1…8 or -1…-8) to scale index
+  const MAXI = 15;
   function onScale(f, x) {
     x = Math.max(0, Math.min(MAXI, x));
     const a = Math.floor(x), b = Math.min(MAXI, a + 1), t = x - a, s = SCALE[f];
     return [0, 1, 2].map(k => s[a][k] + (s[b][k] - s[a][k]) * t);
   }
 
-  // ---- The cycle: 7 legs of 12 steps, each leg running from its first colour to its last inclusive.
-  const LEGS = [['g',12,'g',1],['g',1,'b',1],['b',1,'g',12],['g',12,'o',9],['o',9,'o',1],['o',1,'g',4],['g',4,'g',12]];
-  const STEPS_PER_LEG = 12, CYCLE = LEGS.length * STEPS_PER_LEG;
+  // ---- Sequence v3b: blocks A–H of 8 sequence steps. Orange is now a brief accent inside block D.
+  const SS = 8, SEQ_LEN = 64;
+  // The 64 sequence colours exactly as drawn in the Figma frame
+  const SEQ = ['#58CBAC','#4CB297','#409A82','#34816D','#286858','#1C4F43','#10372E','#041E19',
+    '#041E19','#082927','#0E3538','#134148','#194C57','#1E5867','#236376','#286F86',
+    '#286F86','#24607A','#20516E','#1C4262','#183357','#14244B','#10153F','#0C0633',
+    '#0C0633','#54343B','#9D6242','#E5904A','#C77C43','#A29666','#7DB189','#58CBAC',
+    '#58CBAC','#48AC9F','#388E93','#286F86','#215571','#174354','#0E3036','#041E19',
+    '#041E19','#0C3531','#144C4A','#1C6362','#25797B','#2D9093','#35A7AC','#3DBEC4',
+    '#3DBEC4','#36A4AF','#2F899B','#286F86','#215571','#1A3B5C','#132048','#0C0633',
+    '#0C0633','#172244','#223E56','#2D5A67','#377778','#429389','#4DAF9B','#58CBAC'].map(rgb);
+  const SEQ_RAW = SEQ.map(c => c.slice());
 
-  // A step is two points on scales plus a mix, so it can be lightened by shifting both points.
+  // Muting: G1, G8, B1 and B8 lose some colour (chroma in OKLab), easing off over the 3 steps around each.
+  const MUTED = [0, 31, 32, 63, 7, 8, 39, 40, 23, 24, 55, 56, 47, 48];
+  const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const gam = c => 255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055));
+  function toLab([r, g, b]) {
+    r = lin(r); g = lin(g); b = lin(b);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * q, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * q, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * q];
+  }
+  function fromLab([L, a, b]) {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, q = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+    return [gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q), gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q), gam(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * q)];
+  }
+  function applyMute(amount, darken) {
+    for (let n = 0; n < SEQ.length; n++) {
+      let w = 0;
+      for (const p of MUTED) { const d = Math.min(Math.abs(n - p), 64 - Math.abs(n - p)); w = Math.max(w, 1 - d / 3); }
+      const [L, a, b] = toLab(SEQ_RAW[n]), k = 1 - amount * w;
+      SEQ[n] = fromLab([L * (1 - darken * w), a * k, b * k]);
+    }
+  }
+  // The colour references from the frame, as [sequence step, family, colour step]
+  const ANCHORS = [[0,'g',1],[7,'g',8],[8,'g',8],[15,'b',4],[16,'b',4],[23,'b',8],
+    [24,'b',8],[27,'o',1],[28,'o',2],[31,'g',1],[32,'g',1],[35,'b',4],[36,'b',5],[39,'g',8],
+    [40,'g',8],[47,'b',1],[48,'b',1],[55,'b',8],[56,'b',8],[63,'g',1]];
+
+  // Each sequence step as points on the colour-step scales, so it can be lightened.
   function stepState(n) {
-    const [fa, na, fb, nb] = LEGS[Math.floor(n / STEPS_PER_LEG)];
-    const f = (n % STEPS_PER_LEG) / (STEPS_PER_LEG - 1);
+    let k = 0;
+    while (k < ANCHORS.length - 2 && ANCHORS[k + 1][0] <= n) k++;
+    const [pa, fa, na] = ANCHORS[k], [pb, fb, nb] = ANCHORS[k + 1];
+    const f = pb === pa ? 0 : (n - pa) / (pb - pa);
     if (fa === fb) { const x = idx(na) + (idx(nb) - idx(na)) * f; return [fa, x, fa, x, 0]; }
     return [fa, idx(na), fb, idx(nb), f];
   }
-  function colour(state, lighten) {
+  function lighter(state, L) {
     const [fa, xa, fb, xb, m] = state;
-    const a = onScale(fa, xa - lighten), b = onScale(fb, xb - lighten);
+    const a = onScale(fa, xa - L), b = onScale(fb, xb - L);
     return a.map((v, k) => v + (b[k] - v) * m);
   }
   const css = c => `rgb(${c.map(Math.round).join(',')})`;
+  const mix = (a, b, f) => a.map((v, k) => v + (b[k] - v) * f);
+  const wrap = n => ((n % SEQ_LEN) + SEQ_LEN) % SEQ_LEN;
+
+  // Colour at a fractional sequence position, lightened v of L tints.
+  // Blends straight from the drawn colour to its lightened colour, never through the tints in between.
+  function cellColour(pos, v, L) {
+    const n = Math.floor(pos), f = pos - n, i = wrap(n), j = wrap(n + 1);
+    const base = mix(SEQ[i], SEQ[j], f);
+    if (!(L > 0 && v > 0)) return base;
+    const target = mix(lighter(stepState(i), L), lighter(stepState(j), L), f);
+    return mix(base, target, Math.min(1, v / L));
+  }
 
   // ---- Settings (edit these to tune)
-  const S = { cellW: 184, cellH: 40, step: 1, offset: 0.25, lift: 8, sideways: 0.125, vertical: 0.165, hold: 0.5, fade: 0.25, rise: 0.35, hoverLift: 3, hoverEase: 0.3, grain: 0.06, grainSize: 1, grainMove: false, smooth: true, gaps: false };
+  const S = { ratio: 6, blockTime: 6, dwell: 2, rowStep: 0.1, colStep: 0.45, mute: 0.35, darken: 0.12,
+              wobble: 2.3, wobbleSize: 2.5, wobbleSpeed: 0.155, hoverReach: 120,
+              hoverLift: 2, hoverSide: 0.235, hoverVert: 0.5,
+              lift: 8, sideways: 0.125, vertical: 0.15,
+              rise: 0.8, hold: 0.5, fade: 0.25,
+              grain: 0.06, grainSize: 1, grainMove: true, gaps: false };
+  applyMute(S.mute, S.darken);
 
-  // ---- Canvas
+  // Heavy easing inside each block: its first and last colours hold, the steps between pass quickly.
+  function eased(pos) {
+    const k = Math.floor(pos / SS), x = pos / SS - k, p = S.dwell;
+    const e = x ** p / (x ** p + (1 - x) ** p);
+    return (k + e) * SS;
+  }
+
+  // Smooth value noise in three dimensions (column, row, time), roughly -1…1
+  const hash = (x, y, z) => { const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return h - Math.floor(h); };
+  const smooth = t => t * t * (3 - 2 * t);
+  function noise(x, y, z) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const u = smooth(x - xi), v = smooth(y - yi), w = smooth(z - zi);
+    let out = 0;
+    for (let dz = 0; dz < 2; dz++) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++)
+      out += hash(xi + dx, yi + dy, zi + dz) * (dx ? u : 1 - u) * (dy ? v : 1 - v) * (dz ? w : 1 - w);
+    return out * 2 - 1;
+  }
+
+  // ---- Canvas and responsive columns: 1240+ = 12, 600–1239 = 8, under 600 = 4. No gutter.
   const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
-  let W = 0, H = 0, dpr = 1, cols = 0, rows = 0;
+  let W = 0, H = 0, dpr = 1, cols = 0, rows = 0, cw = 0, ch = 0, shown = [];
+  const colsFor = w => w >= 1240 ? 12 : w >= 600 ? 8 : 4;
+  const colsNote = document.getElementById('colsNote');
   function build() {
     const r = canvas.getBoundingClientRect();
     dpr = Math.min(devicePixelRatio || 1, 2); W = r.width; H = r.height;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    cols = Math.ceil(W / S.cellW); rows = Math.ceil(H / S.cellH);
+    cols = colsFor(window.innerWidth);
+    cw = W / cols;
+    rows = Math.max(1, Math.round(H / (cw / S.ratio)));           // whole rows fill the height exactly
+    while (rows > 1 && cw / (H / rows) > 8) rows--;                // no flatter than 8:1
+    while (cw / (H / rows) < 4) rows++;                            // no taller than 4:1
+    ch = H / rows;
+    shown = [];
+    if (colsNote) colsNote.textContent = `This window: ${cols} columns × ${rows} rows, cells ${cw.toFixed(0)} × ${ch.toFixed(0)} px (${(cw / ch).toFixed(1)}:1). Resize to see 12, 8 and 4 columns.`;
   }
 
-  // ---- Clicks and ripples
+  // ---- Ripples: hover (soft) and click (strong)
   const ripples = [];
   const t0 = performance.now();
   const now = () => (performance.now() - t0) / 1000;
-  canvas.addEventListener('pointerdown', e => {
+  function cellAt(e) {
     const r = canvas.getBoundingClientRect();
-    const c = Math.floor((e.clientX - r.left) / S.cellW), row = Math.floor((e.clientY - r.top) / S.cellH);
-    ripples.push({ c, r: row, t: now() });
+    return [Math.floor((e.clientX - r.left) / cw), Math.floor((e.clientY - r.top) / ch)];
+  }
+  canvas.addEventListener('pointerdown', e => {
+    const [c, r] = cellAt(e);
+    ripples.push({ c, r, t: now(), lift: () => S.lift, side: () => S.sideways, vert: () => S.vertical, reach: () => Infinity });
   });
-
-  // ---- Hover (mouse and pen only): the cell under the pointer eases lighter, and eases back once left.
-  const hov = new Map();                                  // "c,r" -> current hover lightening
   let hc = -1, hr = -1;
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch') return;
-    const r = canvas.getBoundingClientRect();
-    hc = Math.floor((e.clientX - r.left) / S.cellW); hr = Math.floor((e.clientY - r.top) / S.cellH);
+    const [c, r] = cellAt(e);
+    if (c === hc && r === hr) return;                      // a new ripple each time the pointer enters a cell
+    hc = c; hr = r;
+    const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    if (S.hoverLift > 0) ripples.push({ c, r, x, y, t: now(), lift: () => S.hoverLift, side: () => S.hoverSide, vert: () => S.hoverVert, reach: () => S.hoverReach });
   });
   canvas.addEventListener('pointerleave', () => { hc = hr = -1; });
-  function updateHover(dt) {
-    if (hc >= 0 && !hov.has(hc + ',' + hr)) hov.set(hc + ',' + hr, 0);
-    const k = 1 - Math.exp(-dt / Math.max(0.01, S.hoverEase / 3));   // reaches ~95% in hoverEase seconds
-    for (const [key, v] of hov) {
-      const target = key === hc + ',' + hr ? S.hoverLift : 0;
-      const next = v + (target - v) * k;
-      if (target === 0 && next < 0.01) hov.delete(key); else hov.set(key, next);
-    }
-  }
 
-  // Tints of lightening a cell has at time t: hover, or the strongest ripple reaching it.
+  const ease = p => p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+  // Strongest ripple at this cell: [how far into its lightening (0…L), its full lightening L]
   function lightening(c, r, t) {
-    let best = hov.get(c + ',' + r) || 0;
+    let best = 0, bestL = 0;
     for (const p of ripples) {
-      const start = p.t + Math.abs(c - p.c) * S.sideways + Math.abs(r - p.r) * S.vertical;
-      if (t < start) continue;
-      const since = t - start;
-      let v;
-      if (since < S.rise) {
-        const p = since / S.rise;                         // ease in-out to full lightening
-        v = S.lift * (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
-        if (!S.smooth) v = Math.round(v);
-      } else {
-        const back = Math.max(0, since - S.rise - S.hold);
-        v = S.smooth ? S.lift - back / S.fade : S.lift - Math.floor(back / S.fade);
+      // Hover ripples fade out with distance from the cursor; click ripples reach the whole grid.
+      let fall = 1;
+      const R = p.reach();
+      if (R !== Infinity) {
+        const d = Math.hypot((c + 0.5) * cw - p.x, (r + 0.5) * ch - p.y);
+        if (d >= R) continue;
+        fall = (1 - (d / R) ** 2) ** 2;
       }
-      if (v > best) best = v;
+      const start = p.t + Math.abs(c - p.c) * p.side() + Math.abs(r - p.r) * p.vert();
+      if (t < start) continue;
+      const since = t - start, L = p.lift();
+      const v = fall * (since < S.rise ? L * ease(since / S.rise) : L - Math.max(0, since - S.rise - S.hold) / S.fade);
+      if (v > best) { best = v; bestL = L; }
     }
-    return Math.max(0, best);
+    return [Math.max(0, best), bestL];
   }
 
-  // ---- Grain: a few tiles of random grey, laid over the cells in overlay mode
+  // ---- Grain
   const GRAIN_TILES = Array.from({ length: 6 }, () => {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const g = c.getContext('2d'), img = g.createImageData(256, 256);
@@ -131,7 +209,7 @@
   });
   function drawGrain(t) {
     if (S.grain <= 0) return;
-    const k = S.grainMove ? Math.floor(t * 12) : 0;        // new grain 12 times a second, like film
+    const k = S.grainMove ? Math.floor(t * 12) : 0;
     const scale = S.grainSize * dpr;
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -143,34 +221,72 @@
     ctx.restore();
   }
 
+  // ---- Frame
   let lastT = 0;
   function frame() {
     const t = now();
-    updateHover(Math.min(0.1, t - lastT)); lastT = t;
-    // Retire ripples that have finished everywhere on screen.
-    const span = cols * S.sideways + rows * S.vertical + S.rise + S.hold + S.lift * S.fade + 1;
-    while (ripples.length && t - ripples[0].t > span) ripples.shift();
+    const k = 1 - Math.exp(-Math.min(0.1, t - lastT) / 0.12); lastT = t;   // shown colours ease towards their targets
+    const longest = p => (p.reach() === Infinity ? cols * p.side() + rows * p.vert() : (p.reach() / cw + 1) * p.side() + (p.reach() / ch + 1) * p.vert()) + S.rise + S.hold + p.lift() * S.fade + 1;
+    for (let i = ripples.length - 1; i >= 0; i--) if (t - ripples[i].t > longest(ripples[i])) ripples.splice(i, 1);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const gap = S.gaps ? 1 : 0;
     for (let c = 0; c < cols; c++) {
       for (let r = 0; r < rows; r++) {
-        const i = c * rows + r;                               // columns first: top to bottom, then left to right
-        const local = (t / S.step) - i * (S.offset / S.step) + CYCLE * 1000;
-        const n = Math.floor(local) % CYCLE;
-        let col = colour(stepState(n), lightening(c, r, t));
-        if (S.smooth) {
-          const next = colour(stepState((n + 1) % CYCLE), lightening(c, r, t));
-          const f = local - Math.floor(local);
-          col = col.map((v, k) => v + (next[k] - v) * f);
-        }
+        const i = c * rows + r;
+        // The sequence runs down each column and drifts on without stopping; noise bends the bands.
+        const flow = r * S.rowStep + c * S.colStep + t * SS / S.blockTime;
+        const bend = S.wobble * noise(c / S.wobbleSize * 2, r / S.wobbleSize, t * S.wobbleSpeed);
+        const pos = eased(flow + bend);
+        const [v, L] = lightening(c, r, t);
+        let col = cellColour(pos, v, L);
+        const prev = shown[i];
+        col = shown[i] = prev ? mix(prev, col, k) : col;
         ctx.fillStyle = css(col);
-        ctx.fillRect(c * S.cellW, r * S.cellH, S.cellW - gap, S.cellH - gap);
+        const x0 = Math.round(c * cw), x1 = Math.round((c + 1) * cw);
+        const y0 = Math.round(r * ch), y1 = Math.round((r + 1) * ch);
+        ctx.fillRect(x0, y0, x1 - x0 - gap, y1 - y0 - gap);
       }
     }
     drawGrain(t);
     requestAnimationFrame(frame);
   }
+
+  // ---- Sequence strip (prototype page only)
+  const seqEl = document.getElementById('seq'), cycleLen = document.getElementById('cycleLen');
+  const drawStrip = () => { if (seqEl) seqEl.innerHTML = SEQ.map(c => `<i style="background:${css(c)}"></i>`).join(''); };
+  drawStrip();
+  const showCycle = () => { if (cycleLen) cycleLen.textContent = `${SEQ_LEN} steps in 8 blocks, ${(8 * S.blockTime).toFixed(0)} s a loop`; };
+  showCycle();
+
+  // ---- Controls (prototype page only)
+  const sec = v => `${v.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')} s`;
+  const fmt = {
+    ratio: v => `${v} : 1`, blockTime: v => `${v} s`, dwell: v => v <= 1 ? 'none' : `${v.toFixed(1)}`,
+    rowStep: v => `${v.toFixed(2)}`, mute: v => v === 0 ? 'off' : `${Math.round(v * 100)}%`, darken: v => v === 0 ? 'off' : `${Math.round(v * 100)}%`, hoverReach: v => `${v} px`, colStep: v => `${v.toFixed(2)} steps`,
+    wobble: v => v === 0 ? 'off' : `${v.toFixed(1)} steps`, wobbleSize: v => `${v} cells`, wobbleSpeed: v => v.toFixed(3),
+    hoverLift: v => v === 0 ? 'off' : `${v} tints`, hoverSide: sec, hoverVert: sec,
+    lift: v => `${v} tints`, sideways: sec, vertical: sec,
+    rise: sec, hold: sec, fade: sec,
+    grain: v => v === 0 ? 'off' : `${Math.round(v * 100)}%`, grainSize: v => `${v} px`
+  };
+  for (const key of Object.keys(fmt)) {
+    const el = document.getElementById(key), out = document.getElementById(key + 'O');
+    if (!el) continue;
+    const set = () => { S[key] = parseFloat(el.value); out.textContent = fmt[key](S[key]); };
+    set();
+    el.addEventListener('input', () => { set(); if (key === 'ratio') build(); if (key === 'blockTime') showCycle(); if (key === 'mute' || key === 'darken') { applyMute(S.mute, S.darken); drawStrip(); } });
+  }
+  for (const key of ['grainMove', 'gaps']) {
+    const el = document.getElementById(key);
+    if (el) el.addEventListener('change', e => { S[key] = e.target.checked; });
+  }
+  const toast = document.getElementById('toast'), copy = document.getElementById('copy');
+  if (copy) copy.addEventListener('click', () => {
+    const txt = JSON.stringify(S, null, 2);
+    const done = m => { toast.textContent = m; setTimeout(() => toast.textContent = '', 2400); };
+    navigator.clipboard.writeText(txt).then(() => done('Settings copied'), () => done(txt.replace(/\s+/g, ' ')));
+  });
 
   let rt;
   addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 120); });
