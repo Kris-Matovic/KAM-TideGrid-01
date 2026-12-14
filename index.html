@@ -5,24 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tide Grid</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #F4F0E8; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ECE5D3; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; }
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Grid of cells in broad, irregular bands of cream, sage-teal and coral orange, drifting slowly; hover or click a cell to send a ripple of deeper tints outwards"></canvas>
+<canvas id="c" aria-label="Grid of cells in broad, irregular bands of cream, sage and soft teal with apricot accents, drifting slowly; hover or click a cell to send a ripple of deeper tints outwards"></canvas>
 <script>
 {
   // ---- Colour steps, sampled from the Figma file (v3). Scale index 0..15 = -8 … -1, 1 … 8.
-  const TINT = {   // -8 … -1 (interaction colours: darkest to strongest)
-    g: ['#2D2D2D','#333836','#39423F','#3F4D48','#445751','#4A625A','#506C63','#56776C'],
-    b: ['#2D2D2D','#333836','#39423F','#3F4D48','#445751','#4A625A','#506C63','#56776C'],
-    o: ['#39393A','#534339','#6D4C37','#875636','#A25F34','#BC6933','#D67231','#F07C30']
+  const TINT = {   // -8 … -1 (interaction colours: darkest to brightest)
+    g: ['#0B0C09','#1C241B','#2E3C2D','#3F543F','#516D50','#628562','#749D74','#85B586'],
+    b: ['#0B0F0E','#1C2723','#2D3E39','#3E564E','#4E6E63','#5F8678','#709D8E','#81B5A3'],
+    o: ['#110F0D','#332517','#553A20','#77502A','#996633','#BB7C3D','#DD9146','#FFA750']
   };
   const MAIN = {   // 1 … 8 (strongest to cream)
-    g: ['#94B6AB','#A2BEB4','#AFC7BC','#BDCFC5','#CBD7CE','#D9DFD7','#E6E8DF','#F4F0E8'],
-    b: ['#94B6AB','#A2BEB4','#AFC7BC','#BDCFC5','#CBD7CE','#D9DFD7','#E6E8DF','#F4F0E8'],
-    o: ['#FF9052','#FD9E67','#FCAB7D','#FAB992','#F9C7A8','#F7D5BD','#F6E2D3','#F4F0E8']
+    g: ['#95B597','#A1BCA0','#AEC3A8','#BACAB1','#C7D0B9','#D3D7C2','#E0DECA','#ECE5D3'],
+    b: ['#95B6AB','#A1BDB1','#AEC3B6','#BACABC','#C7D1C2','#D3D8C8','#E0DECD','#ECE5D3'],
+    o: ['#FDA960','#FBB270','#F8BA81','#F6C391','#F3CBA2','#F1D4B2','#EEDCC3','#ECE5D3']
   };
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const SCALE = {};
@@ -39,19 +39,19 @@
   const SS = 8, SEQ_LEN = 64;
   // The 64 sequence colours exactly as drawn in the Figma frame (concept v3, light palette)
   const SEQ = [
-    '#94B6AB','#A2BEB4','#AFC7BC','#BDCFC5','#CBD7CE','#D9DFD7','#E6E8DF','#F4F0E8',
-    '#F4F0E8','#F6E2D3','#F7D5BD','#F9C7A8','#FAB992','#FCAB7D','#FD9E67','#FF9052',
-    '#FF9052','#FD9E67','#FCAB7D','#FAB992','#F9C7A8','#F7D5BD','#F6E2D3','#F4F0E8',
-    '#F4F0E8','#E6E8DF','#D9DFD7','#CBD7CE','#BDCFC5','#AFC7BC','#A2BEB4','#94B6AB',
-    '#94B6AB','#9BBAB0','#A4BFB5','#ACC4BA','#B3C9BF','#BBCEC4','#C3D2C9','#CBD7CE',
-    '#CBD7CE','#D2CDBC','#DAC3AB','#E1B999','#E9AE87','#F0A475','#F89A64','#FF9052',
-    '#FF9052','#FA9B65','#F4A778','#EFB28B','#E9BD9E','#E4C8B1','#DED4C4','#D9DED5',
-    '#D9DFD7','#CFD9D1','#C5D3CA','#BCCDC5','#B2C8BE','#A8C2B8','#9EBCB1','#94B6AB'].map(rgb);
+    '#ECE5D3','#CFD5BF','#B2C5AB','#95B597','#A1BCA0','#BACAB1','#D3D7C2','#ECE5D3',
+    '#ECE5D3','#E0DECD','#D3D8C8','#C9D1C4','#BACABC','#AEC3B6','#A1BDB1','#95B6AB',
+    '#95B6AB','#B2C6B8','#CFD5C6','#ECE5D3','#E0DECD','#C7D1C2','#AEC3B6','#95B6AB',
+    '#95B6AB','#B8B292','#DAAD79','#FDA960','#FBB270','#F6C391','#F1D4B2','#ECE5D3',
+    '#ECE5D3','#CFD5BF','#B2C5AB','#95B597','#A1BCA0','#AEC3A8','#BAC9B1','#C7D0B9',
+    '#C7D0B9','#C2CEB7','#B9C9B5','#B4C6B3','#AAC1B1','#A3BDAF','#9DBBAD','#95B6AB',
+    '#95B6AB','#A1BDB1','#ADC2B6','#BACABC','#C7D1C2','#D3D8C8','#E0DECD','#ECE5D3',
+    '#ECE5D3','#F2D1AD','#F7BD86','#FDA960','#FBB270','#F6C391','#F1D4B2','#ECE5D3'].map(rgb);
   const SEQ_RAW = SEQ.map(c => c.slice());
 
   // Muting: G1, G8, B1 and B8 lose some colour (chroma in OKLab), easing off over the 3 steps around each.
   // G1, G8, B1 and B8 wherever the frame names them
-  const MUTED = [];   // muting is off for this palette
+  const MUTED = [0, 3, 7, 8, 15, 16, 19, 23, 24, 47, 48, 55, 56, 63];
   const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   const gam = c => 255 * Math.min(1, Math.max(0, c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055));
   function toLab([r, g, b]) {
@@ -73,8 +73,10 @@
       SEQ[n] = fromLab([L * (1 - darken * w), a * k, b * k]);
     }
   }
-  // Colour references: every step that is exactly one of the colour steps 1–8, as [sequence step, family, colour step]
-  const ANCHORS = [[0,'b',1],[1,'b',2],[2,'b',3],[3,'b',4],[4,'b',5],[5,'b',6],[6,'b',7],[7,'b',8],[8,'o',8],[9,'o',7],[10,'o',6],[11,'o',5],[12,'o',4],[13,'o',3],[14,'o',2],[15,'o',1],[16,'o',1],[17,'o',2],[18,'o',3],[19,'o',4],[20,'o',5],[21,'o',6],[22,'o',7],[23,'o',8],[24,'b',8],[25,'b',7],[26,'b',6],[27,'b',5],[28,'b',4],[29,'b',3],[30,'b',2],[31,'b',1],[32,'b',1],[39,'b',5],[40,'b',5],[47,'o',1],[48,'o',1],[56,'b',6],[63,'b',1]];
+  // The colour references from the frame, as [sequence step, family, colour step]
+  const ANCHORS = [[0,'g',8],[3,'g',1],[7,'g',8],[8,'g',8],[15,'b',1],[16,'b',1],[19,'b',8],[23,'b',1],
+    [24,'b',1],[27,'o',1],[31,'o',8],[32,'o',8],[35,'g',1],[39,'g',5],[40,'g',5],[47,'b',1],
+    [48,'b',1],[55,'b',8],[56,'b',8],[59,'o',1],[63,'g',8]];
 
   // Each sequence step as points on the colour-step scales, so it can be lightened.
   function stepState(n) {
@@ -105,12 +107,12 @@
   }
 
   // ---- Settings (edit these to tune)
-  const S = { ratio: 6, blockTime: 6, dwell: 1.5, rowStep: 0.1, colStep: 0.45, mute: 0, darken: 0,
+  const S = { ratio: 6, blockTime: 6, dwell: 2, rowStep: 0.1, colStep: 0.45, mute: 0.35, darken: 0.12,
               wobble: 2.7, wobbleSize: 9, wobbleSpeed: 0.32, hoverReach: 120,
-              hoverLift: 1, hoverSide: 0.235, hoverVert: 0.5,
-              lift: 3, sideways: 0.125, vertical: 0.15,
+              hoverLift: 2, hoverSide: 0.235, hoverVert: 0.5,
+              lift: 4, sideways: 0.125, vertical: 0.15,
               rise: 0.8, hold: 0.5, fade: 0.25,
-              grain: 0.06, grainSize: 1, grainMove: true, gaps: false };
+              grain: 0.06, grainSize: 0.5, grainMove: true, gaps: false };
   applyMute(S.mute, S.darken);
 
   // Heavy easing inside each block: its first and last colours hold, the steps between pass quickly.
